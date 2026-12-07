@@ -31,6 +31,23 @@ export function readingCountForSelection(book, year = "") {
   }
   return readingCountForYear(book, year);
 }
+export function recordedReadYears(book) {
+  if (book.readYears?.length) return [...book.readYears];
+  const year = book.finishedAt && new Date(book.finishedAt).getFullYear();
+  return Number.isInteger(year) ? [year] : [];
+}
+export function updateReadingYears(book, value) {
+  const entries = String(value ?? "").trim().split(/[\s,，、;；]+/u).filter(Boolean);
+  if (entries.some(year => !/^\d{4}$/.test(year) || Number(year) < 1900))
+    throw new Error("请填写 1900–9999 之间的四位年份，多个年份用逗号、顿号或换行分隔。");
+  const readYears = entries.map(Number);
+  if (readYears.length > readingCount(book))
+    throw new Error(`最多填写 ${readingCount(book)} 个年份，与累计阅读次数一致；如需增加次数，请先在「编辑书目」中调整。`);
+  // Keep a precise completion date only when it still matches the last known reading.
+  const finishedAt = book.finishedAt && new Date(book.finishedAt).getFullYear() === readYears.at(-1)
+    ? book.finishedAt : null;
+  return { readYears, finishedAt };
+}
 export const escapeHTML = (value) =>
   String(value ?? "").replace(
     /[&<>"']/g,

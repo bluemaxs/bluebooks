@@ -14,6 +14,8 @@ import {
   recordRead,
   readingCountForYear,
   readingCountForSelection,
+  recordedReadYears,
+  updateReadingYears,
   uid,
 } from "./core.js";
 import { ProjectController } from "./project-ui.js";
@@ -443,8 +445,40 @@ function openBook(id) {
     )
     .join(
       "",
-    )}</div><div class="reread-control"><span class="read-count-tag">读过 ${readingCount(b)} 次</span><button class="button small" data-action="read-again">${readingCount(b) ? "再读一次 +1" : "记一次已读 +1"}</button>${b.readYears?.length ? `<small>已记录年份：${e(b.readYears.join("、"))}</small>` : ""}</div><div class="detail-label">网盘来源 <small>${b.sources.length} 处来源 · 原网盘保存</small></div>${!b.sources.length ? '<p class="source-empty">这本书已记录，网盘来源待补充。可在编辑书目中填写路径或链接。</p>' : ""}${b.sources.map((s, i) => `<div class="source-row">${driveMark(s.drive)}<div class="source-copy">${e(s.drive)} <span class="format-tag">${e(s.format)}</span><div class="source-path">${e(s.path || "未填写文件路径")}</div></div>${safeURL(s.url) ? `<a class="button small" href="${e(safeURL(s.url))}" target="_blank" rel="noopener noreferrer">打开网盘 ${icon("external")}</a>` : ""}</div>`).join("")}<div class="detail-label">我的评分 <strong class="rating-label">${b.rating > 0 ? `${e(b.rating)} / 5` : "未评分"}</strong><small>再次点击当前星级可清除</small></div><div class="stars" aria-label="我的评分">${[1, 2, 3, 4, 5].map((n) => `<button class="${b.rating >= n ? "filled" : ""}" data-rating="${n}" aria-label="${n} 星">★</button>`).join("")}</div><label for="book-notes" class="detail-label">阅读笔记 <small>本机缓存，保存 JSON 可备份</small></label><textarea id="book-notes" class="notes-field" placeholder="记下一句话，或此刻的感受…">${e(b.notes || "")}</textarea></div><div class="dialog-footer"><button class="button small danger" data-action="delete-book">${icon("trash")}移出书库</button><div style="display:flex;gap:8px"><button class="button small" data-action="split-book">拆分合集</button><button class="button small" data-action="edit-book">编辑书目</button><button class="button primary small" data-action="save-notes">保存笔记</button></div></div>`;
+    )}</div><div class="reread-control"><span class="read-count-tag">读过 ${readingCount(b)} 次</span><button class="button small" data-action="read-again">${readingCount(b) ? "再读一次 +1" : "记一次已读 +1"}</button>${readingCount(b) ? `<button class="button small" data-action="edit-read-years">修改记录年份</button><small>已记录年份：${recordedReadYears(b).length ? e(recordedReadYears(b).join("、")) : "未记录"}${readingCountForSelection(b, "unknown") ? ` · ${readingCountForSelection(b, "unknown")} 次未记录年份` : ""}</small>` : ""}</div><div class="detail-label">网盘来源 <small>${b.sources.length} 处来源 · 原网盘保存</small></div>${!b.sources.length ? '<p class="source-empty">这本书已记录，网盘来源待补充。可在编辑书目中填写路径或链接。</p>' : ""}${b.sources.map((s, i) => `<div class="source-row">${driveMark(s.drive)}<div class="source-copy">${e(s.drive)} <span class="format-tag">${e(s.format)}</span><div class="source-path">${e(s.path || "未填写文件路径")}</div></div>${safeURL(s.url) ? `<a class="button small" href="${e(safeURL(s.url))}" target="_blank" rel="noopener noreferrer">打开网盘 ${icon("external")}</a>` : ""}</div>`).join("")}<div class="detail-label">我的评分 <strong class="rating-label">${b.rating > 0 ? `${e(b.rating)} / 5` : "未评分"}</strong><small>再次点击当前星级可清除</small></div><div class="stars" aria-label="我的评分">${[1, 2, 3, 4, 5].map((n) => `<button class="${b.rating >= n ? "filled" : ""}" data-rating="${n}" aria-label="${n} 星">★</button>`).join("")}</div><label for="book-notes" class="detail-label">阅读笔记 <small>本机缓存，保存 JSON 可备份</small></label><textarea id="book-notes" class="notes-field" placeholder="记下一句话，或此刻的感受…">${e(b.notes || "")}</textarea></div><div class="dialog-footer"><button class="button small danger" data-action="delete-book">${icon("trash")}移出书库</button><div style="display:flex;gap:8px"><button class="button small" data-action="split-book">拆分合集</button><button class="button small" data-action="edit-book">编辑书目</button><button class="button primary small" data-action="save-notes">保存笔记</button></div></div>`;
   if (!d.open) d.showModal();
+}
+function openReadYears(b) {
+  const d = $("#form-dialog");
+  d.innerHTML = `<form id="read-years-form"><div class="dialog-header"><h2>修改记录年份</h2><button type="button" class="icon-button" data-close="form-dialog" aria-label="关闭">${icon("close")}</button></div><div class="dialog-body"><p class="form-intro">《${e(b.title)}》已累计阅读 ${readingCount(b)} 次。每个年份代表一次阅读，同年重读可重复填写。</p><label for="read-years" class="form-field">记录年份<textarea id="read-years" name="readYears" class="notes-field" rows="3" maxlength="800000" placeholder="例如：2023、2024、2024" aria-describedby="read-years-help read-years-date-help read-years-error">${e(recordedReadYears(b).join("、"))}</textarea><small id="read-years-help">按阅读先后填写，用逗号、顿号或换行分隔。最多 ${readingCount(b)} 个年份；少填的次数归为「未记录年份」，全部留空可清除年份。累计阅读次数保持不变。</small><small id="read-years-date-help">${b.finishedAt ? "若最后一个年份与原完成日期不符，将清除原完成日期，仅保留年份。" : "只记录年份，不补填具体的读完日期。"}</small></label><div id="read-years-error" class="form-error" role="alert"></div></div><div class="dialog-footer"><button type="button" class="button" data-close="form-dialog">取消</button><button class="button primary" type="submit">保存年份</button></div></form>`;
+  $("#read-years-form").addEventListener("submit", async ev => {
+    ev.preventDefault();
+    const error = $("#read-years-error"), input = $("#read-years");
+    const button = ev.target.querySelector('[type="submit"]');
+    error.textContent = "";
+    input.removeAttribute("aria-invalid");
+    try {
+      const current = groups().find(x => x.ids.includes(b.id));
+      if (!current) throw new Error("这本书已不在书库中，请关闭窗口后重试。");
+      const changes = updateReadingYears(current, input.value);
+      button.disabled = true;
+      if (await updateGroup(current.id, changes)) {
+        d.close();
+        if (page === "read" && readYear && !groups().some(book => readingCountForSelection(book, readYear) > 0)) readYear = "";
+        render();
+        openBook(current.id);
+        toast("记录年份已更新，年度统计已同步。");
+      } else error.textContent = "年份未保存，请检查浏览器存储后重试。";
+    } catch (err) {
+      error.textContent = err.message;
+      input.setAttribute("aria-invalid", "true");
+      input.focus();
+    } finally {
+      button.disabled = false;
+    }
+  });
+  d.showModal();
+  $("#read-years").focus();
 }
 function openAdd(editBook = null) {
   const b = editBook, d = $("#form-dialog");
@@ -677,6 +711,11 @@ document.addEventListener("click", async (ev) => {
   else if (a === "export-current") projects.isProject(page) ? projects.export(page) : exportBackup();
   else if (a === "open-library") $("#open-library-file").click();
   else if (a === "open-json") projects.isProject(page) ? projects.openFile(page) : $("#open-library-file").click();
+  else if (a === "edit-read-years") {
+    if (!(await stashNotes())) return;
+    const b = groups().find(x => x.ids.includes(dialogBookId));
+    if (b && readingCount(b)) openReadYears(b);
+  }
   else if (a === "read-again") {
     if (!(await stashNotes())) return;
     const b = groups().find(x => x.ids.includes(dialogBookId));
