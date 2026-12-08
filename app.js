@@ -291,7 +291,7 @@ function controls() {
     a.localeCompare(b, "zh-CN"),
   );
   const formats = [
-    ...new Set(all.flatMap((x) => x.sources.map((s) => s.format))),
+    ...new Set([...all.flatMap((x) => x.sources.map((s) => s.format)), "实体书"]),
   ].sort();
   return `<div class="toolbar"><div class="tabs">${(page === "read"
     ? [["all", `${readYear === "unknown" ? "未记录年份" : readYear ? readYear + " 年" : ""}阅读足迹`]]
@@ -348,7 +348,7 @@ function renderResults() {
             )
             .join(
               "",
-            )}<button data-pageno="${currentPage + 1}" ${currentPage === pages ? "disabled" : ""} aria-label="下一页">›</button><span>${start + 1}–${start + visible.length} / ${all.length} 本</span></div>`
+            )}<button data-pageno="${currentPage + 1}" ${currentPage === pages ? "disabled" : ""} aria-label="下一页">›</button><span>${start + 1}–${start + visible.length} / ${all.length} 本 · 共 ${pages} 页</span><form id="page-jump-form" class="page-jump"><label for="page-number">跳至</label><input id="page-number" name="pageNumber" type="number" min="1" max="${pages}" step="1" required value="${currentPage}" aria-label="跳转页码" inputmode="numeric"><label for="page-number">页</label><button type="submit">跳转</button></form></div>`
         : "")
     : state.books.length
       ? empty()
@@ -827,7 +827,23 @@ document.addEventListener("click", async (ev) => {
       "text/csv;charset=utf-8",
     );
 });
+document.addEventListener("submit", (ev) => {
+  if (ev.target.id !== "page-jump-form") return;
+  ev.preventDefault();
+  const input = ev.target.elements.pageNumber;
+  const target = Number(input.value);
+  const pages = Math.max(1, Math.ceil(filtered().length / 18));
+  if (!Number.isInteger(target) || target < 1 || target > pages) {
+    input.setCustomValidity(`请输入 1–${pages} 之间的整数页码。`);
+    input.reportValidity();
+    return;
+  }
+  currentPage = target;
+  renderResults();
+  $("#page-number")?.focus();
+});
 document.addEventListener("input", (ev) => {
+  if (ev.target.id === "page-number") ev.target.setCustomValidity("");
   if (ev.target.id === "search-input") {
     query = ev.target.value;
     currentPage = 1;

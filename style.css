@@ -617,6 +617,7 @@ main {
 }
 .pagination {
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
   align-items: center;
   gap: 6px;
@@ -641,6 +642,23 @@ main {
   color: #a1ab9e;
   margin-left: 7px;
 }
+.page-jump {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #74836c;
+  font-size: 11px;
+}
+.page-jump input {
+  width: 68px;
+  height: 28px;
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  color: var(--green);
+  background: #fff;
+}
+.page-jump button { padding: 0 10px; }
 .book-list {
   border: 1px solid var(--line);
   border-radius: 8px;

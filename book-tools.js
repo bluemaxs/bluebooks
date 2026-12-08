@@ -1,6 +1,6 @@
 import {DRIVES,groupBooks,normalizeTitle,prepareImport,safeURL,uid} from './core.js';
 
-export const COMMON_FORMATS=['EPUB','PDF','MOBI','AZW3','AZW','TXT','DOCX','ZIP','RAR','7Z','EXE','目录','书目'];
+export const COMMON_FORMATS=['EPUB','PDF','MOBI','AZW3','AZW','TXT','DOCX','ZIP','RAR','7Z','EXE','目录','书目','实体书'];
 
 export function sourceDrafts(sources=[]) {
   const locations=new Map();

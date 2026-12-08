@@ -33,37 +33,53 @@ test('HTTP, network and invalid default data errors are exposed for retry',async
   await assert.rejects(loadDefaultLibrary(async()=>{throw Error('offline');}),/offline/);
   await assert.rejects(loadDefaultLibrary(async()=>({ok:true,json:async()=>({version:2,books:[]})})),/版本/);
 });
-test('published default contains the full approved merged snapshot',async()=>{
+test('published default uses the December library with picture books and retains distinct reading units',async()=>{
   const input=JSON.parse(await readFile(new URL('../default-library.json',import.meta.url),'utf8'));
   const state=await loadDefaultLibrary(async()=>({ok:true,json:async()=>input}));
   const groups=groupBooks(state.books);
-  assert.equal(groups.length,8405);assert.ok(groups.every(b=>b.ids.length===1));
-  assert.equal(groups.filter(b=>b.status==='read').length,391);
-  assert.equal(groups.filter(b=>b.status==='unread').length,8014);
-  assert.equal(groups.reduce((n,b)=>n+readingCount(b),0),404);
-  const archives=state.books.flatMap(b=>b.sources).filter(s=>s.path.startsWith('/book/')&&['EXE','ZIP','RAR','7Z','E01','E02'].includes(s.format));
-  assert.equal(archives.length,430);
-  const aliyun=state.books.flatMap(b=>b.sources).filter(s=>s.drive==='阿里云盘');
-  assert.equal(aliyun.length,2473);
-  assert.equal(aliyun.filter(s=>s.path.startsWith('/大合集')).length,2277);
-  for(const [title,year] of [['新推理要在晚餐后',2024],['变形记',2023]]){
-    const book=state.books.find(b=>b.title===title);
+  assert.equal(groups.length,8560);assert.ok(groups.every(b=>b.ids.length===1));
+  assert.equal(groups.filter(b=>b.status==='read').length,408);
+  assert.equal(groups.filter(b=>b.status==='unread').length,8144);
+  assert.equal(groups.filter(b=>b.status==='reading').length,8);
+  assert.equal(groups.reduce((n,b)=>n+readingCount(b),0),423);
+  assert.equal(groups.filter(b=>b.category==='绘本').length,53);
+  for(const [title,year] of [['新推理要在晚餐后',2024],['变形记',2023],['半小时漫画经济学1',2022]]){
+    const book=groups.find(b=>b.title===title);
     assert.equal(book.status,'read');assert.equal(book.readCount,1);
     assert.deepEqual(book.readYears,[year]);
-    assert.equal(book.sources.filter(s=>s.drive==='阿里云盘').length,3);
   }
-  assert.ok(state.books.some(b=>b.title==='冥想5分钟,等于熟睡一小时'));
-  const booklist=state.books.flatMap(b=>b.sources).filter(s=>s.path.startsWith('书单条目：'));
-  assert.equal(booklist.length,218);
-  assert.equal(booklist.filter(s=>s.drive==='夸克网盘').length,22);
-  assert.equal(booklist.filter(s=>s.drive==='阿里云盘').length,196);
-  assert.ok(booklist.every(s=>s.format==='书目'&&s.url===''));
-  const newReads=['斗破苍穹','斗罗大陆','斗罗大陆2绝世唐门','邪王追妻（一世倾城）','武动乾坤','等你好久啦'];
-  for(const title of newReads){
-    const book=state.books.find(b=>b.title===title);
-    assert.equal(book.status,'read');assert.equal(book.readCount,1);
-    assert.deepEqual(book.readYears,[]);assert.equal(book.finishedAt,null);
+  assert.ok(groups.some(b=>b.title==='入夜时'));
+  assert.ok(groups.some(b=>b.title==='入夜识'));
+  assert.ok(groups.some(b=>b.title==='就喜欢你看不惯我又干不掉我的样子'));
+  assert.ok(groups.some(b=>b.title==='就喜欢你看不惯我又干不掉我的样子(2015年版)'));
+});
+
+test('picture directory merges formats without inflating counts and follows every explicit read marker',async()=>{
+  const input=JSON.parse(await readFile(new URL('../default-library.json',import.meta.url),'utf8'));
+  const books=input.books.filter(b=>b.sources.some(s=>s.path.startsWith('目录清单：绘本/')));
+  const readTitles=['生活蒙太奇','有你在可真好呀','看你一眼就会笑','《黑镜头》20周年纪念系列','今宵欢乐多（手账版）','是我把你弄哭了吗？','别想太多啦','100天后会死的鳄鱼君','忍不住想打扰你','人间小满','奇奇怪怪的生物们'];
+  assert.equal(books.length,31);
+  assert.deepEqual(books.filter(b=>b.status==='read').map(b=>b.title).sort(),readTitles.sort());
+  const sources=books.flatMap(b=>b.sources.filter(s=>s.path.startsWith('目录清单：绘本/')));
+  assert.equal(sources.length,82);
+  assert.equal(new Set(sources.map(s=>s.path)).size,82);
+  assert.ok(sources.every(s=>s.drive==='其他'&&s.url===''));
+  for(const b of books){
+    assert.equal(b.category,'绘本');
+    if(!readTitles.includes(b.title)){
+      assert.equal(b.status,'unread');assert.equal(b.readCount,0);
+      assert.deepEqual(b.readYears,[]);assert.equal(b.finishedAt,null);
+    }
+    if(b.id.startsWith('picture-book-')){
+      assert.deepEqual(b.readYears,[]);assert.equal(b.finishedAt,null);
+    }
   }
-  assert.equal(state.books.find(b=>b.title==='大主宰').status,'unread');
-  assert.ok(!state.books.some(b=>b.title==='小说'||b.title==='帆书'));
+  for(const title of ['生活蒙太奇','看你一眼就会笑','100天后会死的鳄鱼君']){
+    const matches=books.filter(b=>b.title===title);
+    assert.equal(matches.length,1);assert.equal(matches[0].readCount,1);
+    assert.deepEqual(matches[0].readYears,[2021]);
+  }
+  assert.equal(books.find(b=>b.title==='100天后会死的鳄鱼君').sources.length,7);
+  const owl=books.find(b=>b.title==='猫头鹰的咖啡馆');
+  assert.equal(owl.sources.length,4);assert.equal(owl.author,'佐拉');
 });
