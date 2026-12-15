@@ -10,7 +10,7 @@ test('independent JSON datasets reject each other rather than replace the wrong 
   assert.throws(()=>normalizeProject('wishlist',plan()));
   assert.throws(()=>normalizeProject('prices',{app:'bluebooks',version:1,books:[]}));
   assert.throws(()=>restoreLibrary(plan()));
-  assert.deepEqual(normalizeProject('wishlist',emptyProject('wishlist')).items,[]);
+  assert.deepEqual(projectRows('wishlist',normalizeProject('wishlist',emptyProject('wishlist')),{listId:'wishlist'}),[]);
 });
 test('prices sum in cents and a missing price stays distinct from zero',()=>{
   const p=normalizeProject('prices',plan());
@@ -26,7 +26,7 @@ test('wishlist status filtering and HTML escaping preserve imported content safe
   const w=normalizeProject('wishlist',wishes());
   assert.equal(projectRows('wishlist',w,{status:'read'}).length,1);
   assert.equal(projectRows('wishlist',w,{query:'Next'}).length,1);
-  const result=projectResults('wishlist',w,{});assert.ok(result.html.includes('&lt;script&gt;'));assert.ok(result.html.includes('wishlist-read'));assert.ok(!result.html.includes('<script>'));
+  const result=projectResults('wishlist',w,{listId:'wishlist'});assert.ok(result.html.includes('&lt;script&gt;'));assert.ok(result.html.includes('wishlist-read'));assert.ok(!result.html.includes('<script>'));
   assert.ok(projectPage('prices',normalizeProject('prices',plan()),{}).includes('价格回收计划'));
 });
 test('old read records default to one and rereads accumulate without inventing old dates',()=>{

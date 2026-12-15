@@ -2,7 +2,7 @@
 node_modules/
 *.zip
 .openai/
-# Personal exports and ebook files are ignored. default-library.json is the explicitly published snapshot.
+# Personal exports are ignored. default-library.json and default-wishlist.json are published snapshots.
 library.json
 library-*.json
 *backup*.json

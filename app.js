@@ -42,6 +42,7 @@ const paths = {
   check: "m5 12 4 4L19 6",
   spark: "m12 3 2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5Z",
   external: "M14 3h7v7m-10 3L21 3M10 3H3v18h18v-7",
+  booklists: "M4 4h16v16H4zM7 9l1 1 2-2m3 1h4M7 15l1 1 2-2m3 1h4",
   clock: "M12 8v4l3 2M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0Z",
   trash: "M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7",
   folder: "M3 7V4h6l3 3h9v13H3Z",
@@ -100,7 +101,7 @@ const pageNames = {
   favorites: "我的收藏",
   duplicates: "重复整理",
   prices: "价格回收计划",
-  wishlist: "待看清单",
+  wishlist: "书单",
   readers: "读书破万卷",
 };
 let cachedBooks, cachedGroups;
@@ -181,7 +182,7 @@ function nav() {
     ["favorites", "heart", all.filter((x) => x.favorite).length],
     ["duplicates", "copy", all.filter((x) => x.ids.length > 1).length],
     ["prices", "list", projects.count("prices")],
-    ["wishlist", "clock", projects.count("wishlist")],
+    ["wishlist", "booklists", projects.data.wishlist.lists.length],
     ["readers", "reader", projects.count("readers")],
   ];
   $("#navigation").innerHTML = items
@@ -310,7 +311,7 @@ function controls() {
     )
     .join(
       "",
-    )}</div></div><div class="filters"><label class="search-box">${icon("search")}<input id="search-input" type="search" placeholder="搜索书名、作者、ISBN 或笔记…" value="${e(query)}" aria-label="搜索书籍"></label><select class="filter-select" id="category-filter" aria-label="分类"><option value="">全部分类</option>${cats.map((c) => `<option ${category === c ? "selected" : ""}>${e(c)}</option>`).join("")}</select><select class="filter-select" id="drive-filter" aria-label="网盘"><option value="">全部网盘</option>${DRIVES.map((d) => `<option ${drive === d ? "selected" : ""}>${e(d)}</option>`).join("")}</select><select class="filter-select" id="format-filter" aria-label="文件格式"><option value="">全部格式</option>${formats.map((f) => `<option ${format === f ? "selected" : ""}>${e(f)}</option>`).join("")}</select><select class="filter-select" id="sort-filter" aria-label="排序"><option value="added" ${sort === "added" ? "selected" : ""}>最近添加</option><option value="title" ${sort === "title" ? "selected" : ""}>书名排序</option>${page === "read" ? `<option value="finished" ${sort === "finished" ? "selected" : ""}>最近读完</option>` : ""}</select><span id="result-count" class="result-count"></span></div>`;
+    )}</div></div><div class="filters"><label class="search-box">${icon("search")}<input id="search-input" type="search" placeholder="搜索书名、作者、ISBN 或笔记…" value="${e(query)}" aria-label="搜索书籍"></label><select class="filter-select" id="category-filter" aria-label="分类"><option value="">全部分类</option>${cats.map((c) => `<option ${category === c ? "selected" : ""}>${e(c)}</option>`).join("")}</select><select class="filter-select" id="drive-filter" aria-label="网盘"><option value="">全部网盘</option>${DRIVES.map((d) => `<option ${drive === d ? "selected" : ""}>${e(d)}</option>`).join("")}</select><select class="filter-select" id="format-filter" aria-label="文件格式"><option value="">全部格式</option>${formats.map((f) => `<option ${format === f ? "selected" : ""}>${e(f)}</option>`).join("")}</select><select class="filter-select" id="sort-filter" aria-label="排序"><option value="added" ${sort === "added" ? "selected" : ""}>最近添加</option><option value="title" ${sort === "title" ? "selected" : ""}>书名排序</option><option value="finished" ${sort === "finished" ? "selected" : ""}>最近读完</option></select><span id="result-count" class="result-count"></span></div>`;
 }
 function list(books) {
   return `<div class="book-list"><div class="list-row list-head"><span>书名 / 作者</span><span>分类</span><span>网盘来源 / 格式</span><span>阅读状态</span><span></span></div>${books.map((b) => `<article class="list-row"><button class="list-name book-open" data-book="${e(b.id)}"><span class="list-book-symbol">${icon("book")}</span><span class="list-title-copy"><span class="book-title">${e(b.title)}</span><span class="book-author">${e(b.author)}${readingCount(b) ? `<span class="read-count-tag">读过 ${readingCount(b)} 次</span>` : ""}</span></span>${b.favorite ? `<span class="inline-favorite">${icon("heart")}</span>` : ""}</button><span class="list-category">${e(b.category)}</span><div class="list-sources">${[...new Set(b.sources.map((s) => s.drive))].map((d) => `<span class="list-drive" title="${e(d)}">${driveMark(d, true)}<span>${e(d.replace("网盘", ""))}</span></span>`).join("")}<span class="list-formats">${e([...new Set(b.sources.map((s) => s.format))].join(" / "))}</span></div><span class="list-status ${b.status}">${b.status === "read" ? icon("check") : b.status === "reading" ? icon("book") : icon("clock")}${STATUSES[b.status]}</span><button class="list-action" data-book="${e(b.id)}">详情 →</button></article>`).join("")}</div>`;
@@ -590,7 +591,7 @@ function exportBackup() {
 }
 function openBackup() {
   const d = $("#form-dialog");
-  const datasets = Object.entries(PROJECT_TYPES).map(([kind,type])=>`<section class="backup-option"><h3>${type.label}</h3><p>${type.file} · ${projects.count(kind)} 条记录${kind==='readers'?' · 包含所有阅读器设备和书单':''}</p><div class="backup-buttons"><button class="button" data-dataset-open="${kind}">打开 ${type.file}</button><button class="button primary" data-dataset-export="${kind}">保存 ${type.file}</button></div></section>`).join("");
+  const datasets = Object.entries(PROJECT_TYPES).map(([kind,type])=>`<section class="backup-option"><h3>${type.label}</h3><p>${type.file} · ${projects.count(kind)} 条记录${kind==='readers'?' · 包含所有阅读器设备和书单':kind==='wishlist'?` · 包含 ${projects.data.wishlist.lists.length} 份书单和已读勾选`:''}</p><div class="backup-buttons"><button class="button" data-dataset-open="${kind}">打开 ${type.file}</button><button class="button primary" data-dataset-export="${kind}">保存 ${type.file}</button></div></section>`).join("");
   d.innerHTML = `<div class="dialog-header"><h2>备份与数据管理</h2><button class="icon-button" data-close="form-dialog" aria-label="关闭">${icon("close")}</button></div><div class="dialog-body"><p class="form-intro">在这里打开或保存各份 JSON。打开文件替换对应的本机草稿；修改后请保存 JSON，并自行同步到其他设备。</p><div class="backup-options"><section class="backup-option"><h3>主书库</h3><p>library.json · ${groups().length} 本独立书目，包含全部网盘来源、阅读记录、评分和笔记。</p><div class="backup-buttons"><button class="button" data-action="open-library">打开 library.json</button><button class="button primary" data-action="export">保存 library.json</button></div></section>${datasets}<section class="backup-option"><h3>批量追加与恢复</h3><p>从 CSV 或书库 JSON 追加导入书目；相同来源不会重复添加。</p><button class="button" data-action="import">追加导入书目</button></section><section class="backup-option"><h3>恢复默认书库</h3><p>重新载入网站默认书库，替换主书库草稿，其他清单独立保留。</p><button class="button" data-action="load-default">恢复默认书库</button></section><section class="backup-option"><h3>清空当前书库</h3><p>仅清除主书库的本机草稿，不影响网盘文件和其他清单。请先保存 JSON。</p><button class="button danger" data-action="clear-all">清空主书库</button></section></div></div>`;
   d.showModal();
 }
@@ -773,7 +774,7 @@ document.addEventListener("click", async (ev) => {
   else if (a === "clear-all")
     confirmDialog(
       "确认清空主书库？",
-      "这会清空本机主书库的书目、链接、笔记和阅读记录。价格计划、待看清单、阅读器记录和网盘文件不受影响。请先保存 library.json。",
+      "这会清空本机主书库的书目、链接、笔记和阅读记录。价格计划、书单、阅读器记录和网盘文件不受影响。请先保存 library.json。",
       async () => {
         if (!(await persist({ books: [], demo: false }))) return false;
         $("#book-dialog").close();
@@ -785,7 +786,7 @@ document.addEventListener("click", async (ev) => {
   else if (a === "load-default") {
     confirmDialog(
       "载入默认书库？",
-      "将使用网站自带书库替换本机草稿。请先保存你在本机做过的修改；价格计划、待看清单和阅读器记录仍独立保留。",
+      "将使用网站自带书库替换本机草稿。请先保存你在本机做过的修改；价格计划、书单和阅读器记录仍独立保留。",
       async () => {
         const button = $("#confirm-action");
         button.disabled = true;
@@ -901,6 +902,7 @@ const initial = location.hash.slice(1).split("?");
 if (pageNames[initial[0]]) {
   page = initial[0];
   drive = new URLSearchParams(initial[1]).get("drive") || "";
+  if (page === "wishlist") projects.ui.listId = new URLSearchParams(initial[1]).get("list") || "";
 } else if (initial[0] === "drives") {
   history.replaceState(null, "", "#library");
 }

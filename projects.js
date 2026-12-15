@@ -1,8 +1,9 @@
 import { uid,STATUSES } from "./core.js";
+import { importWishlist } from "./booklists.js";
 
 export const PROJECT_TYPES = {
   prices: { app: "bluebooks-price-plan", file: "price-plan.json", label: "价格回收计划", cache: "price-plan" },
-  wishlist: { app: "bluebooks-wishlist", file: "wishlist.json", label: "待看清单", cache: "wishlist" },
+  wishlist: { app: "bluebooks-wishlist", file: "wishlist.json", label: "书单", cache: "wishlist" },
   readers: { app: "bluebooks-reader-contents", file: "reader-contents.json", label: "读书破万卷", shortLabel: "阅读器", cache: "reader-contents" },
 };
 export const READER_DEVICES = [{id:'kindle',name:'Kindle'},{id:'x3',name:'X3'}];
@@ -20,9 +21,11 @@ function amount(value, optional = false) {
 export function emptyProject(kind) {
   const type=PROJECT_TYPES[kind];
   if(!type) throw new Error("未知清单类型。");
-  return {app:type.app,version:1,...(kind==='prices'?{currency:'CNY',sections:[]}:kind==='readers'?{devices:READER_DEVICES.map(d=>({...d})),items:[]}:{items:[]})};
+  if(kind==='wishlist') return importWishlist({app:type.app,version:1,items:[]});
+  return {app:type.app,version:1,...(kind==='prices'?{currency:'CNY',sections:[]}:{devices:READER_DEVICES.map(d=>({...d})),items:[]})};
 }
 export function normalizeProject(kind, input) {
+  if(kind==='wishlist') return importWishlist(input);
   const type=PROJECT_TYPES[kind];
   if(!type || input?.app !== type.app || input.version !== 1) throw new Error(`请选择 ${type?.file || '正确的 JSON 文件'}；各页面的 JSON 文件使用不同格式。`);
   if(kind==='prices') {
@@ -64,13 +67,6 @@ export function normalizeProject(kind, input) {
     });
     return {...input,app:type.app,version:1,devices,items};
   }
-  if(!Array.isArray(input.items)||input.items.length>100000)throw new Error("待看清单需要 items 数组，最多 100,000 条。");
-  const ids=new Set();
-  return {...input,app:type.app,version:1,items:input.items.map(r=>{
-    if(!r||!text(r.title).trim())throw new Error("待看记录缺少书名。");
-    const id=text(r.id||uid(),100);if(ids.has(id))throw new Error("待看记录的编号重复。");ids.add(id);
-    return {...r,id,title:text(r.title,500).trim(),isbn:text(r.isbn,50),source:text(r.source),location:text(r.location),notes:text(r.notes),status:r.status==='read'?'read':'unread',originalFill:text(r.originalFill,50)};
-  })};
 }
 export function addReaderDevice(data,name) {
   return normalizeProject('readers',{...data,devices:[...data.devices,{id:uid(),name}]});
@@ -80,9 +76,10 @@ export function priceSummary(section) {
   const costCents=Math.round(section.cost*100),targetCents=Math.round(section.milestone*100);
   return {total:totalCents/100,count:section.rows.length,priced:section.rows.filter(r=>r.price!==null).length,remaining:Math.max(0,costCents-totalCents)/100,targetRemaining:Math.max(0,targetCents-totalCents)/100,ratio:costCents?totalCents/costCents:null};
 }
-export function projectRows(kind,data,{query='',section='',status='all',device='kindle'}={}) {
+export function projectRows(kind,data,{query='',section='',status='all',device='kindle',listId=''}={}) {
   const q=query.toLocaleLowerCase().trim();
   if(kind==='prices')return data.sections.filter(s=>!section||s.id===section).map(s=>({...s,rows:s.rows.filter(r=>!q||[r.title,r.notes,r.price].join(' ').toLocaleLowerCase().includes(q))}));
   if(kind==='readers')return data.items.filter(r=>r.deviceId===device&&(status==='all'||r.status===status)&&(!q||[r.title,r.author,r.location,r.notes].join(' ').toLocaleLowerCase().includes(q)));
-  return data.items.filter(r=>(status==='all'||r.status===status)&&(!q||[r.title,r.isbn,r.source,r.location,r.notes].join(' ').toLocaleLowerCase().includes(q)));
+  return data.items.filter(r=>(!listId||r.listId===listId)&&(!section||r.group===section)&&(status==='all'||r.status===status)&&
+    (!q||[r.title,r.author,r.isbn,r.group,r.reason,r.source,r.location,r.notes].join(' ').toLocaleLowerCase().includes(q)));
 }
